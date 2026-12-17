@@ -1,4 +1,5 @@
-// The command table. Panel buttons, key shortcuts and (later) remote control all go through it.
+// The command table. Panel buttons and key shortcuts go through it; the command line and
+// the remote control use Commands.cli.
 // `keys` are default shortcuts; `args: true` marks commands that only the UI sends, with arguments.
 import { app } from 'electron'
 import { Adblock } from './adblock.js'
@@ -8,6 +9,8 @@ import { Find } from './find.js'
 import { History } from './history.js'
 import { Navigation } from './navigation.js'
 import { Presets } from './presets.js'
+import { Recovery } from './recovery.js'
+import { Remote } from './remote.js'
 import { Settings } from './settings.js'
 import { Shortcuts } from './shortcuts.js'
 import { Spaces } from './spaces.js'
@@ -51,6 +54,8 @@ Commands.list = [
   { id: `download_locations_clear`, run: () => Downloads.clear_locations() },
   { id: `history_clear`, run: () => Commands.history_clear() },
   { id: `reset_settings`, run: () => Commands.reset_settings() },
+  { id: `remote_new_token`, run: () => Remote.new_token() },
+  { id: `remote_open`, run: () => Remote.open() },
   { id: `quit`, keys: [`CmdOrCtrl+Q`], run: () => app.quit() },
   // Commands with arguments, sent by the UI
   { id: `navigate`, args: true, run: (text) => Commands.navigate(text) },
@@ -77,6 +82,7 @@ Commands.list = [
   { id: `download_cancel`, args: true, run: (id) => Downloads.cancel(id) },
   { id: `download_show`, args: true, run: (id) => Downloads.show(id) },
   { id: `keep_alive`, args: true, run: (value) => Spaces.set_keep_alive(value) },
+  { id: `remote_copy_link`, args: true, run: (url) => Remote.copy_link(String(url)) },
 ]
 
 // Build the shortcut lookup from defaults and settings
@@ -137,6 +143,10 @@ Commands.set_setting = (key, value) => {
   else if (key === `adblock`) {
     Adblock.apply()
   }
+  else if (key.startsWith(`remote_`)) {
+    Remote.apply()
+  }
+
   return true
 }
 
@@ -146,33 +156,55 @@ Commands.reset_settings = () => {
   Win.apply_setting(`theme`)
   Display.apply_keep_awake()
   Adblock.apply()
+  Remote.apply()
   Win.send(`notify`, `Settings reset`)
 }
 
-// Run one action from the command line, at launch or sent by a second Bone
+// Run one action from the command line (at launch or sent by a second Bone) or from the
+// remote control. Returns an error message, or `` if it worked.
 Commands.cli = (action) => {
-  console.info(`Command line: ${JSON.stringify(action)}`)
+  console.info(`Command: ${JSON.stringify(action)}`)
+  let error = Commands.cli_run(action)
 
+  if (error) {
+    Win.send(`notify`, error)
+  }
+
+  return error
+}
+
+// Do one command line or remote action. Returns an error message, or ``.
+Commands.cli_run = (action) => {
   if (action.cmd === `open_preset`) {
-    if (!Spaces.show_preset(action.name)) {
-      Win.send(`notify`, `No preset named “${action.name}”`)
-    }
+    return Spaces.show_preset(action.name) ? `` : `No preset named “${action.name}”`
   }
-  else if (action.cmd === `space`) {
-    Spaces.show(action.value)
-  }
-  else if (action.cmd === `url`) {
-    let tile = Spaces.ordered_tiles()[action.tile - 1]
-    let url = Navigation.check_url(action.url, Settings.data.searchpage)
 
-    if (!tile) {
-      Win.send(`notify`, `No tile ${action.tile} in this space`)
+  if (action.cmd === `space` && action.space_id) {
+    let space = Spaces.get(action.space_id)
+
+    if (!space) {
+      return `That space is not open any more`
     }
-    else if (url) {
-      Views.load(tile.id, url)
-    }
+
+    Spaces.switch(space.id)
+    return ``
   }
-  else if (action.cmd === `reload_all`) {
+
+  if (action.cmd === `space`) {
+    return Spaces.show(action.value) ? `` : `No space “${action.value}”`
+  }
+
+  if (action.cmd === `url` || action.cmd === `reload`) {
+    let found = Commands.find_tile(action)
+
+    if (typeof found === `string`) {
+      return found
+    }
+
+    return action.cmd === `url` ? Commands.load_tile(found, action.url) : Commands.reload_tile(found)
+  }
+
+  if (action.cmd === `reload_all`) {
     Views.reload_all()
   }
   else if (action.cmd === `next_space` || action.cmd === `prev_space`) {
@@ -181,6 +213,65 @@ Commands.cli = (action) => {
   else if (action.cmd === `quit`) {
     app.quit()
   }
+  else {
+    return `Unknown command: ${action.cmd}`
+  }
+
+  return ``
+}
+
+// The tile an action points at: by id, or by number in a space (the current one by default).
+// Returns the tile, or an error message.
+Commands.find_tile = (action) => {
+  if (action.tile_id) {
+    let found = Spaces.find(action.tile_id)
+    return found ? found.tile : `That tile is not open any more`
+  }
+
+  let space = action.space ? Spaces.resolve(action.space) : Spaces.current()
+
+  if (!space) {
+    return `No space “${action.space}”`
+  }
+
+  return Spaces.ordered_tiles(space)[action.tile - 1] || `No tile ${action.tile} in that space`
+}
+
+// Load what was typed (a URL or a search) in a tile of any space. A tile whose space was
+// unloaded to save memory has no page; it gets the new URL and loads it when shown.
+Commands.load_tile = (tile, text) => {
+  let url = Navigation.check_url(String(text), Settings.data.searchpage)
+
+  if (!url || !Navigation.is_allowed(url)) {
+    return `Not a URL Bone can open: ${text}`
+  }
+
+  // Like the URL bar, a local name gets https first and http if that fails
+  let fallback = Navigation.http_fallback(String(text), url)
+
+  if (fallback) {
+    Views.fallback.set(tile.id, fallback)
+  }
+  else {
+    Views.fallback.delete(tile.id)
+  }
+
+  // A retry still waiting for the old page would load it over the new one
+  Recovery.on_success(tile.id)
+
+  if (!Views.load(tile.id, url)) {
+    tile.url = url
+    Win.push_state()
+  }
+
+  return ``
+}
+
+// Reload one tile. A tile without a page (its space was unloaded) loads when shown anyway.
+Commands.reload_tile = (tile) => {
+  Recovery.on_success(tile.id)
+  Views.reload(tile.id)
+  return ``
 }
 
 // Mute or unmute the focused tile

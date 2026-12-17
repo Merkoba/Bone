@@ -1,0 +1,405 @@
+/* Bone's control center. Colours follow Bone's theme colour, which the status sets. */
+:root {
+  --theme: #31343e;
+  --text: #e8e8ee;
+  --bg: color-mix(in srgb, var(--theme), black 45%);
+  --card: var(--theme);
+  --raised: color-mix(in srgb, var(--theme), var(--text) 8%);
+  --hover: color-mix(in srgb, var(--theme), var(--text) 16%);
+  --accent: color-mix(in srgb, var(--theme), var(--text) 55%);
+  --muted: color-mix(in srgb, var(--text), var(--theme) 45%);
+  --good: #6fcf8f;
+  --bad: #e07070;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  font: 14px system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.hidden {
+  display: none !important;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0 0 8px;
+}
+
+h2 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 26px 0 10px;
+}
+
+/* Header */
+
+#top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--theme);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--theme), black 30%);
+}
+
+#brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+#brand img {
+  width: 24px;
+  height: 24px;
+}
+
+#version {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+#actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pill {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.pill.ok {
+  color: var(--good);
+}
+
+.pill.down {
+  color: var(--bad);
+}
+
+main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 16px 40px;
+}
+
+/* Buttons */
+
+.button {
+  font: inherit;
+  color: var(--text);
+  background: var(--raised);
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: var(--hover);
+}
+
+.button.primary {
+  background: color-mix(in srgb, var(--theme), var(--text) 22%);
+}
+
+.button.primary:hover {
+  background: color-mix(in srgb, var(--theme), var(--text) 32%);
+}
+
+.button.icon {
+  font-size: 16px;
+  line-height: 1;
+  padding: 5px 9px;
+}
+
+.button.chip {
+  border-radius: 99px;
+  padding: 6px 14px;
+}
+
+/* Login */
+
+#login {
+  max-width: 420px;
+  margin: 12vh auto 0;
+  padding: 24px;
+  border-radius: 10px;
+  background: var(--card);
+}
+
+#login p {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+#login_form {
+  display: flex;
+  gap: 8px;
+}
+
+input {
+  font: inherit;
+  color: var(--text);
+  background: var(--raised);
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 10px;
+  outline: none;
+  min-width: 0;
+  flex: 1;
+}
+
+input:focus {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.error {
+  color: var(--bad) !important;
+  min-height: 1em;
+}
+
+/* Presets */
+
+#presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Spaces */
+
+#spaces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: 0 0 0 1px transparent;
+}
+
+.card.current {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.card_head {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.card_title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 15px;
+  min-width: 0;
+}
+
+.card_title span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.space_num, .tile_num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--raised);
+}
+
+.badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--raised);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.badge.on {
+  color: var(--good);
+}
+
+.badge.bad {
+  color: var(--bad);
+}
+
+/* The small map of a space's layout */
+
+.layout_map {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--theme), black 30%);
+  overflow: hidden;
+}
+
+.layout_map .cell {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 2px solid color-mix(in srgb, var(--theme), black 30%);
+  border-radius: 6px;
+  background: var(--raised);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.layout_map .cell:hover {
+  background: var(--hover);
+}
+
+.layout_map .cell.failing {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--raised), var(--bad) 18%);
+}
+
+.layout_map .cell.unloaded {
+  color: var(--muted);
+}
+
+/* Tile rows */
+
+.tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tile, .edit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.tile:hover {
+  background: var(--raised);
+}
+
+.edit {
+  background: var(--raised);
+}
+
+.edit input {
+  background: var(--card);
+}
+
+.favicon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.favicon:not([src]) {
+  visibility: hidden;
+}
+
+.tile_text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tile_title, .tile_url {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tile_url {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tile.failing .tile_title {
+  color: var(--bad);
+}
+
+.badges, .tile_buttons {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+/* Bottom message */
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--theme);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 40%);
+}
+
+/* Phones: the header wraps, and badges go under the text */
+
+@media (max-width: 560px) {
+  #actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  #actions .button {
+    flex: 1;
+  }
+
+  .tile {
+    flex-wrap: wrap;
+  }
+
+  .tile_text {
+    flex-basis: calc(100% - 80px);
+  }
+
+  .badges {
+    order: 5;
+    margin-left: 34px;
+  }
+}

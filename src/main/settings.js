@@ -20,6 +20,10 @@ Settings.defaults = {
   rotate_seconds: 0,
   suspend_minutes: 0,
   adblock: `full`,
+  remote_enabled: false,
+  remote_lan: false,
+  remote_port: 7457,
+  remote_token: ``,
   shortcuts: {},
   permissions: {},
   download_locations: [],
@@ -29,7 +33,7 @@ Settings.defaults = {
 Settings.editable = [
   `theme`, `auto_hide_panel`, `ghost_tiles`, `resize_handle_size`, `wrap_on_tile_cycle`,
   `wrap_on_space_cycle`, `startpage`, `searchpage`, `zoom_step`, `keep_awake`, `rotate_seconds`,
-  `suspend_minutes`, `adblock`,
+  `suspend_minutes`, `adblock`, `remote_enabled`, `remote_lan`, `remote_port`,
 ]
 
 // Load settings and write them back, so the file always lists every key
@@ -65,6 +69,10 @@ Settings.clean = (key, value) => {
     // Off, or after 1 minute to a week
     suspend_minutes: (v) => (Number.isInteger(v) && v >= 0 && v <= 10080 ? v : undefined),
     adblock: (v) => ([`full`, `network`, `off`].includes(v) ? v : undefined),
+    remote_enabled: bool,
+    remote_lan: bool,
+    // Unprivileged ports only, so Bone never needs to run as root
+    remote_port: (v) => (Number.isInteger(v) && v >= 1024 && v <= 65535 ? v : undefined),
   }
 
   return checks[key] ? checks[key](value) : undefined

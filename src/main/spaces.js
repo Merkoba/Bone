@@ -364,16 +364,22 @@ Spaces.reset_handle = (handle_id) => {
 
 // Show a space by its number (1 based) or its preset name. Returns false if none matches.
 Spaces.show = (value) => {
-  let text = String(value)
-  let num = /^\d+$/.test(text) ? parseInt(text) : 0
-  let index = num ? num - 1 : Spaces.list.findIndex((space) => space.preset_name === text)
+  let space = Spaces.resolve(value)
 
-  if (index < 0 || index >= Spaces.list.length) {
+  if (!space) {
     return false
   }
 
-  Spaces.go(index)
+  Spaces.go(Spaces.list.indexOf(space))
   return true
+}
+
+// Find a space by its number (1 based) or its preset's name
+Spaces.resolve = (value) => {
+  let text = String(value)
+  let num = /^\d+$/.test(text) ? parseInt(text) : 0
+  let index = num ? num - 1 : Spaces.list.findIndex((space) => space.preset_name === text)
+  return Spaces.list[index] || null
 }
 
 // Show a preset: switch to a space that already uses it, or open it in a new space

@@ -1,6 +1,12 @@
 // When and how soon to retry a failed page. Pure, so it can be tested.
 export const RetryRules = {}
 RetryRules.delays = [5, 15, 30, 60, 120, 300]
+
+// Errors that come back the same however often the page is tried: aborted (-3), invalid
+// argument (-4), not implemented (-11), blocked by the ad blocker or the page (-20, -27),
+// a bad or unknown URL (-300, -301, -302), an unsafe redirect (-311), and a port Chromium
+// refuses to connect to, like 25 or 6000 (-312)
+RetryRules.permanent = [-3, -4, -11, -20, -27, -300, -301, -302, -311, -312]
 RetryRules.crash_delays = [1, 5, 30, 60, 300]
 
 // Seconds to wait before retry number `attempt` (0 based)
@@ -20,14 +26,14 @@ RetryRules.on_finish = (code) => {
 }
 
 // True for load errors worth retrying: network and DNS trouble, timeouts and server errors.
-// Not for aborted loads, blocked URLs or certificate problems, which a retry will not fix.
+// Not for the permanent errors above or certificate problems, which a retry will not fix.
 // Chromium net errors are negative; HTTP status codes are positive.
 RetryRules.should_retry = (code) => {
   if (code >= 500 && code <= 599) {
     return true
   }
 
-  if (code === -3 || code === -20 || code === -27) {
+  if (RetryRules.permanent.includes(code)) {
     return false
   }
 

@@ -72,6 +72,21 @@ Prefs.show = () => {
   root.append(Prefs.row(`Show the next space every (seconds, 0 = off)`, rotate))
   root.append(Prefs.row(`Unload background spaces after (minutes, 0 = never)`, suspend))
   root.append(Popups.el(`div`, `help`, `Rotation waits while you use Bone. A space can be kept loaded in its tile options.`))
+  root.append(Popups.el(`div`, `section_title`, `Remote control`))
+  let port = Prefs.input(`number`, s.remote_port, (el) => Prefs.set(`remote_port`, parseInt(el.value), el))
+  port.min = 1024
+  port.max = 65535
+
+  root.append(
+    Prefs.check(`Allow remote control`, `remote_enabled`),
+    Prefs.check(`Allow other computers on the network`, `remote_lan`),
+    Prefs.row(`Port`, port),
+  )
+
+  Prefs.remote_box = Popups.el(`div`, `remote_box`)
+  Prefs.remote_key = ``
+  root.append(Prefs.remote_box)
+  Prefs.render_remote()
   root.append(Popups.el(`div`, `section_title`, `Site permissions`))
   Prefs.permission_box = Popups.el(`div`, `permission_list`)
   root.append(Prefs.permission_box, Prefs.permission_form())
@@ -189,9 +204,61 @@ Prefs.permission_form = () => {
   return form
 }
 
-// Redraw the permission list when the state changes while the popup is open
+// Draw the remote control's addresses, token and buttons. Skipped when nothing changed,
+// since the state is pushed often and a redraw would eat clicks on the buttons.
+Prefs.render_remote = async () => {
+  let info = await bone.invoke(`remote_info`)
+  let token = App.state.settings.remote_token
+  let key = JSON.stringify([info, token])
+  let box = Prefs.remote_box
+
+  if (!box || key === Prefs.remote_key) {
+    return
+  }
+
+  Prefs.remote_key = key
+  DOM.empty(box)
+
+  if (info.error) {
+    box.append(Popups.el(`div`, `help remote_error`, info.error))
+    return
+  }
+
+  if (!info.running) {
+    box.append(Popups.el(`div`, `help`, `A control center page and an HTTP API, to switch spaces and change what tiles show from a browser on another computer, or from a script.`))
+    return
+  }
+
+  // One row per address, with where it works and a button that copies it with the token
+  for (let { url, name } of info.urls) {
+    let item = Popups.el(`div`, `list_item`)
+    let copy = Popups.button(`Copy link`, () => bone.send(`remote_copy_link`, url), `quiet`)
+    item.append(Popups.el(`span`, `list_text`, url), Popups.el(`span`, `list_info`, name), copy)
+    box.append(item)
+  }
+
+  let field = Prefs.input(`text`, token, () => {})
+  field.readOnly = true
+  DOM.add_class(field, `remote_token`)
+  DOM.ev(field, `focus`, () => field.select())
+  box.append(Prefs.row(`Token`, field))
+  let buttons = Popups.el(`div`, `button_row`)
+
+  buttons.append(
+    Popups.button(`Open`, () => bone.send(`remote_open`)),
+    Popups.button(`New token`, () => {
+      Popups.confirm(`Make a new token? Pages and scripts using the old one stop working.`, `New token`, () => bone.send(`remote_new_token`))
+    }),
+  )
+
+  box.append(buttons)
+  box.append(Popups.el(`div`, `help`, `A copied link carries the token, so the page connects right away. Pick the address of the network the other computer is on. Scripts send it as the header Authorization: Bearer <token>. Anyone with the token can change what this display shows.`))
+}
+
+// Redraw the parts that follow the state when it changes while the popup is open
 Prefs.refresh = () => {
   if (Prefs.popup.is_open() && Prefs.permission_box) {
     Prefs.render_permissions()
+    Prefs.render_remote()
   }
 }

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Bone Control</title>
+    <link rel="icon" href="icon.png">
+    <link rel="stylesheet" href="style.css">
+    <script src="dom.js"></script>
+    <script src="app.js"></script>
+  </head>
+  <body>
+    <header id="top">
+      <div id="brand">
+        <img src="icon.png" alt="">
+        <span>Bone</span>
+        <span id="version"></span>
+      </div>
+      <div id="connection" class="pill">Connecting…</div>
+      <div id="actions">
+        <button id="prev_space" class="button" title="Show the previous space">‹ Previous</button>
+        <button id="next_space" class="button" title="Show the next space">Next ›</button>
+        <button id="reload_all" class="button" title="Reload every tile in every space">Reload all</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="login" class="hidden">
+        <h1>Connect to Bone</h1>
+        <p>Paste the token from Bone's settings, under Remote control.</p>
+        <form id="login_form">
+          <input id="token_input" type="password" autocomplete="off" spellcheck="false" placeholder="Token">
+          <button class="button primary" type="submit">Connect</button>
+        </form>
+        <p id="login_error" class="error"></p>
+      </section>
+
+      <section id="dashboard" class="hidden">
+        <div id="presets_box">
+          <h2>Presets</h2>
+          <div id="presets"></div>
+        </div>
+        <h2>Spaces</h2>
+        <div id="spaces"></div>
+      </section>
+    </main>
+
+    <div id="toast" class="hidden"></div>
+  </body>
+</html>

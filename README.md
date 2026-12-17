@@ -44,6 +44,8 @@ exactly as it was. A script, a cron job or your home automation can tell it what
 - Rotate through spaces like a slideshow, unload spaces in the background to save memory,
   keep the screen awake
 - Kiosk and fullscreen modes, and remote control from the command line
+- A control center page and an HTTP API, to switch spaces and change what tiles show
+  from a phone, another computer or a script
 
 **Safe on untrusted pages**
 - Every tile is sandboxed with no access to your system
@@ -146,13 +148,55 @@ bone --next-space           # or --prev-space
 bone --quit
 ```
 
+## Remote control over the network
+
+Turn on **Remote control** in Settings and Bone serves a control center page and a small
+HTTP API. The page lists every space with a map of its layout and its tiles, marks the ones
+that are failing, and lets you show a space or a preset, reload a tile, or load another page
+in it. It works on phones too.
+
+It listens only on this computer (`localhost`) until you also allow other computers on the
+network. Every API call needs the token shown in Settings; **Copy link** gives an address
+that carries the token, so the page connects at once. **New token** shuts out every page
+and script that has the old one. Anyone with the token can change what the display shows,
+so keep it on a network you trust, or put it behind a VPN or a reverse proxy with HTTPS.
+
+Scripts send the token as a header. Commands are POSTs with a JSON body; `space` is a
+number from 1 or a preset name, and the current space is used when it is left out.
+Numbers change when spaces are closed or moved, so a tool that keeps state can use the
+`id` of each space and tile from the status instead (`space_id`, `tile_id`):
+
+```sh
+TOKEN=...   # from Settings
+BONE=http://display.local:7457
+
+curl -H "Authorization: Bearer $TOKEN" $BONE/api/status
+curl -H "Authorization: Bearer $TOKEN" -d '{"space": "departures"}' $BONE/api/space
+curl -H "Authorization: Bearer $TOKEN" -d '{"name": "news"}' $BONE/api/preset
+curl -H "Authorization: Bearer $TOKEN" -d '{"tile": 2, "url": "example.com"}' $BONE/api/url
+curl -H "Authorization: Bearer $TOKEN" -d '{"space": 3, "tile": 1}' $BONE/api/reload
+curl -H "Authorization: Bearer $TOKEN" -X POST $BONE/api/next-space   # or prev-space, reload-all
+```
+
+| Route | Body | Does |
+|---|---|---|
+| `GET /api/status` | | Spaces, tiles (id, address, title, failing, failed, unloaded…), presets |
+| `POST /api/space` | `space` or `space_id` | Show a space |
+| `POST /api/preset` | `name` | Show a preset, opening it if no space shows it |
+| `POST /api/url` | `tile` and `space`, or `tile_id`; `url` | Load an address or a search in a tile |
+| `POST /api/reload` | `tile` and `space`, or `tile_id` | Reload a tile |
+| `POST /api/next-space`, `prev-space`, `reload-all` | | As the command line flags |
+
+Answers are JSON with `ok`, and `error` when something was refused.
+
 ## Settings and privacy
 
 Bone keeps its files in the user data folder (`~/.config/Bone` on Linux): `settings.json`,
 `presets.json`, `history.json`, `session.json`, and `adblock.bin`, the cached filter lists.
 
 Bone itself only goes online to download the ad blocking lists from Ghostery, once a week,
-and to show the favicons of the sites you visit. No accounts, no telemetry.
+and to show the favicons of the sites you visit. No accounts, no telemetry. It listens for
+connections only when you turn on remote control.
 
 ## Development
 
@@ -163,7 +207,8 @@ nix build                   # the Nix package
 ```
 
 - The code is plain JavaScript with no build step: `src/main` is the Electron main process,
-  `src/ui` the panel and popups, `src/preload` the bridge between them.
+  `src/ui` the panel and popups, `src/preload` the bridge between them, and `src/remote`
+  the control center page that remote control serves.
 - Installers come from electron-builder: `npm run dist:linux`, `dist:win`, `dist:mac`.
   On NixOS, build the Linux ones in `nix develop .#packaging`. The GitHub workflow
   builds all three platforms when a `v*` tag is pushed.

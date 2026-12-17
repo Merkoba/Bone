@@ -9,6 +9,7 @@ import { Ipc } from './ipc.js'
 import { Permissions } from './permissions.js'
 import { Presets } from './presets.js'
 import { Recovery } from './recovery.js'
+import { Remote } from './remote.js'
 import { Settings } from './settings.js'
 import { Spaces } from './spaces.js'
 import { Storage } from './storage.js'
@@ -38,6 +39,7 @@ const start = () => {
   Recovery.start()
   Display.start()
   Adblock.start()
+  Remote.apply()
 
   // Tell the user once per site when a page asked for something it may not have
   Permissions.on_denied = (origin, permission) => {
@@ -82,10 +84,11 @@ const on_second_instance = (event, argv, cwd, data) => {
   }
 }
 
-// Save the session one last time and write everything still pending
+// Save the session one last time, write everything still pending and free the remote port
 const finish = () => {
   Spaces.persist()
   Storage.flush()
+  Remote.stop()
 }
 
 if (app.requestSingleInstanceLock({ argv: launch_argv })) {

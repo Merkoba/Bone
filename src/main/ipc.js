@@ -4,6 +4,7 @@ import { Commands } from './commands.js'
 import { History } from './history.js'
 import { Layout } from './layout.js'
 import { Permissions } from './permissions.js'
+import { Remote } from './remote.js'
 import { Spaces } from './spaces.js'
 import { Views } from './views.js'
 import { Win } from './window.js'
@@ -51,6 +52,7 @@ Ipc.invokes = {
   recent: (text) => History.search(History.items, String(text || ``), Ipc.max_recent),
   tile_history: () => Views.history_entries(),
   find_open: (url) => Ipc.find_open(String(url || ``)),
+  remote_info: () => Remote.info(),
 }
 
 // Find a tile, other than the focused one, that shows this URL

@@ -273,6 +273,7 @@ Win.ui_settings = () => {
   }
 
   values.permissions = Settings.data.permissions
+  values.remote_token = Settings.data.remote_token
   return values
 }
 

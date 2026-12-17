@@ -758,6 +758,24 @@ body.dragging_vertical {
   margin-top: 18px;
 }
 
+.remote_box .list_text {
+  user-select: text;
+  font: 13px ui-monospace, monospace;
+}
+
+.remote_box .button_row {
+  margin-top: 8px;
+}
+
+.setting_input.remote_token {
+  width: 260px;
+  font: 12px ui-monospace, monospace;
+}
+
+.remote_error {
+  color: #e07070;
+}
+
 /* Layout creator */
 
 .creator_canvas {
