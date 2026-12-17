@@ -11,6 +11,7 @@ import { Model } from './model.js'
 import { Navigation } from './navigation.js'
 import { Permissions } from './permissions.js'
 import { Recovery } from './recovery.js'
+import { RetryRules } from './retry_rules.js'
 import { Settings } from './settings.js'
 import { Spaces } from './spaces.js'
 import { Win } from './window.js'
@@ -231,8 +232,18 @@ Views.wire = (id, view) => {
     }
   })
 
+  // Chromium commits an error page after a failed load and fires did-finish-load for it,
+  // so the failure code is kept for on_finish, which would otherwise count it as a success
   wc.on(`did-fail-load`, (event, code, description, url, is_main_frame) => {
-    if (is_main_frame && !Views.on_fail(id, code)) {
+    if (!is_main_frame) {
+      return
+    }
+
+    if (code !== -3) {
+      Views.codes.set(id, code)
+    }
+
+    if (!Views.on_fail(id, code)) {
       Recovery.on_fail(id, code, url)
     }
   })
@@ -263,9 +274,13 @@ Views.wire = (id, view) => {
     Views.zoom(id, direction === `in` ? 1 : -1)
   })
 
-  // Links that open a new window load in the same tile
+  // Links that open a new window load in the same tile. A blank window (window.open()
+  // with no URL arrives as about:blank) would wipe the tile's page, so it is only refused.
   wc.setWindowOpenHandler((details) => {
-    Views.load(id, details.url)
+    if (details.url && details.url !== `about:blank`) {
+      Views.load(id, details.url)
+    }
+
     return { action: `deny` }
   })
 
@@ -291,17 +306,19 @@ Views.on_fail = (id, code) => {
 }
 
 // A page finished loading. A server error page is retried later; anything else counts
-// as a success.
+// as a success. The error page of a failed load also ends here: its retry was already
+// scheduled by did-fail-load and must not be cancelled.
 Views.on_finish = (id) => {
   let wc = Views.contents(id)
   let code = Views.codes.get(id) || 0
+  let action = RetryRules.on_finish(code)
   Views.fallback.delete(id)
   Display.on_load(id)
 
-  if (code >= 500 && wc) {
+  if (action === `retry` && wc) {
     Recovery.on_fail(id, code, wc.getURL())
   }
-  else {
+  else if (action === `success`) {
     Recovery.on_success(id)
   }
 }

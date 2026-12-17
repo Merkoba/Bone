@@ -55,6 +55,18 @@ test(`only errors a retry can fix are retried`, () => {
   assert.ok(!RetryRules.should_retry(200))
 })
 
+test(`a finished load is judged by its last code`, () => {
+  // The error page after a failed load must not cancel the retry already scheduled
+  assert.equal(RetryRules.on_finish(-105), `failed`)
+  assert.equal(RetryRules.on_finish(-312), `failed`)
+
+  assert.equal(RetryRules.on_finish(503), `retry`)
+  assert.equal(RetryRules.on_finish(500), `retry`)
+  assert.equal(RetryRules.on_finish(200), `success`)
+  assert.equal(RetryRules.on_finish(404), `success`)
+  assert.equal(RetryRules.on_finish(0), `success`)
+})
+
 test(`tile options are checked`, () => {
   assert.equal(Model.clean_option(`refresh_seconds`, 0), 0)
   assert.equal(Model.clean_option(`refresh_seconds`, 60), 60)

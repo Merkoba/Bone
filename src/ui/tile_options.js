@@ -39,7 +39,7 @@ TileOptions.show = () => {
   css.spellcheck = false
   css.placeholder = `header, .cookie-banner { display: none !important; }`
   let apply = Popups.button(`Apply CSS`, () => set(`css`, css.value, css))
-  root.append(css, Popups.el(`div`, `help`, `Added to every page this tile loads. Useful to hide headers or banners.`))
+  root.append(css)
   let buttons = Popups.el(`div`, `button_row`)
   buttons.append(apply)
   root.append(buttons, Popups.el(`div`, `section_title`, `Space`))

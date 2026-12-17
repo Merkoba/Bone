@@ -8,6 +8,17 @@ RetryRules.delay = (attempt, delays = RetryRules.delays) => {
   return delays[Math.min(attempt, delays.length - 1)]
 }
 
+// What a finished page load means, from the last main frame code of the tile (0 if none):
+// `failed` for a negative net error (the error page of a failed load, whose retry
+// did-fail-load already scheduled), `retry` for a server error, `success` for anything else
+RetryRules.on_finish = (code) => {
+  if (code < 0) {
+    return `failed`
+  }
+
+  return code >= 500 ? `retry` : `success`
+}
+
 // True for load errors worth retrying: network and DNS trouble, timeouts and server errors.
 // Not for aborted loads, blocked URLs or certificate problems, which a retry will not fix.
 // Chromium net errors are negative; HTTP status codes are positive.

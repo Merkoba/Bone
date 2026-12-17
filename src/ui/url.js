@@ -158,11 +158,12 @@ Url.move = (dir) => {
   }
 }
 
-// Close the dropdown
+// Close the dropdown and drop its selection, so Enter loads what was typed
 Url.hide = () => {
   DOM.hide(`#suggest`)
   Url.request += 1
   Url.open = false
+  Url.selected = -1
 }
 
 // Show the focused tile's URL, unless the user is typing

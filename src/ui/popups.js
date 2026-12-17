@@ -127,13 +127,12 @@ Popups.show_menu = () => {
     })
   }
 
-  let create = Popups.el(`div`, `button_row menu_create`)
-  create.append(open(`Create layout…`, Creator.show))
   let bottom = Popups.el(`div`, `menu_bottom`)
   bottom.append(Popups.el(`div`, `menu_version`, `Bone ${App.info.version}`))
   let buttons = Popups.el(`div`, `button_row`)
 
   buttons.append(
+    open(`Create`, Creator.show),
     open(`Presets`, Popups.show_presets),
     open(`Settings`, Prefs.show),
     open(`About`, Popups.show_about),
@@ -141,7 +140,7 @@ Popups.show_menu = () => {
   )
 
   bottom.append(buttons)
-  root.append(grid, create, bottom)
+  root.append(grid, bottom)
   Popups.show(Popups.menu, root)
 }
 
