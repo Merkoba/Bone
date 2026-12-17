@@ -11,8 +11,10 @@ Model.make_id = () => {
 }
 
 // Per-tile options and their defaults. Saved in the session and in presets.
-Model.tile_defaults = { zoom: 1, muted: false, refresh_seconds: 0, css: ``, partition: `` }
+Model.tile_defaults = { zoom: 1, muted: false, refresh_seconds: 0, css: ``, partition: ``, dark: false, pin: null, pin_selector: `` }
 Model.max_css = 20000
+Model.max_selector = 500
+Model.max_scroll = 10000000
 
 // Check one tile option. Returns the cleaned value, or undefined if it is not acceptable.
 Model.clean_option = (key, value) => {
@@ -24,9 +26,24 @@ Model.clean_option = (key, value) => {
     css: (v) => (typeof v === `string` && v.length <= Model.max_css ? v : undefined),
     // Empty means the shared login; otherwise a short name for a separate one
     partition: (v) => (typeof v === `string` && /^[a-z0-9_-]{0,32}$/.test(v.trim().toLowerCase()) ? v.trim().toLowerCase() : undefined),
+    dark: (v) => (typeof v === `boolean` ? v : undefined),
+    // A scroll position to go back to after every load, or null for none
+    pin: (v) => (v === null ? null : Model.clean_pin(v)),
+    // An element to scroll into view after every load; wins over the position
+    pin_selector: (v) => (typeof v === `string` && v.length <= Model.max_selector ? v.trim() : undefined),
   }
 
   return checks[key] ? checks[key](value) : undefined
+}
+
+// Check a pinned scroll position: {x, y} in whole page pixels
+Model.clean_pin = (value) => {
+  if (!value || typeof value !== `object`) {
+    return undefined
+  }
+
+  let good = (n) => Number.isInteger(n) && n >= 0 && n <= Model.max_scroll
+  return good(value.x) && good(value.y) ? { x: value.x, y: value.y } : undefined
 }
 
 // The options of a tile, with defaults for anything missing or broken

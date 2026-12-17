@@ -15,6 +15,9 @@ Prefs.permission_names = {
   'window-management': `Window placement`,
 }
 
+// Day toggles of schedule rules, Monday first, with Date.getDay numbers
+Prefs.days = [[1, `M`], [2, `T`], [3, `W`], [4, `T`], [5, `F`], [6, `S`], [0, `S`]]
+
 // Create the popup
 Prefs.init = () => {
   Prefs.popup = Popups.create({ id: `settings`, window_width: `560px` })
@@ -72,6 +75,11 @@ Prefs.show = () => {
   root.append(Prefs.row(`Show the next space every (seconds, 0 = off)`, rotate))
   root.append(Prefs.row(`Unload background spaces after (minutes, 0 = never)`, suspend))
   root.append(Popups.el(`div`, `help`, `Rotation waits while you use Bone. A space can be kept loaded in its tile options.`))
+  root.append(Popups.el(`div`, `section_title`, `Schedule`))
+  Prefs.schedule = structuredClone(s.schedule)
+  Prefs.schedule_box = Popups.el(`div`, `schedule stack`)
+  root.append(Prefs.schedule_box)
+  Prefs.render_schedule()
   root.append(Popups.el(`div`, `section_title`, `Remote control`))
   let port = Prefs.input(`number`, s.remote_port, (el) => Prefs.set(`remote_port`, parseInt(el.value), el))
   port.min = 1024
@@ -83,7 +91,7 @@ Prefs.show = () => {
     Prefs.row(`Port`, port),
   )
 
-  Prefs.remote_box = Popups.el(`div`, `remote_box`)
+  Prefs.remote_box = Popups.el(`div`, `remote_box stack`)
   Prefs.remote_key = ``
   root.append(Prefs.remote_box)
   Prefs.render_remote()
@@ -107,6 +115,88 @@ Prefs.show = () => {
 
   root.append(buttons)
   Popups.show(Prefs.popup, root)
+}
+
+// Draw the schedule rules being edited, one row each, and the Add button
+Prefs.render_schedule = () => {
+  let box = Prefs.schedule_box
+  let presets = App.state.presets.map((p) => p.name)
+  DOM.empty(box)
+
+  if (presets.length === 0) {
+    box.append(Popups.el(`div`, `help`, `Save a space as a preset to show it at set times.`))
+    return
+  }
+
+  for (let [i, rule] of Prefs.schedule.entries()) {
+    box.append(Prefs.schedule_row(rule, i, presets))
+  }
+
+  let buttons = Popups.el(`div`, `button_row`)
+
+  buttons.append(Popups.button(`Add a time`, () => {
+    Prefs.schedule.push({ time: `08:00`, preset: presets[0], days: [] })
+    Prefs.save_schedule()
+    Prefs.render_schedule()
+  }))
+
+  box.append(buttons)
+  box.append(Popups.el(`div`, `help`, `From each time on, the preset is shown (opened if no space shows it). Days left blank mean every day. A change waits while you use Bone.`))
+}
+
+// One schedule rule: time, preset, days and a remove button. Changes save right away.
+Prefs.schedule_row = (rule, i, presets) => {
+  let row = Popups.el(`div`, `list_item schedule_row`)
+
+  let time = Prefs.input(`time`, rule.time, (el) => {
+    rule.time = el.value
+    Prefs.save_schedule()
+  })
+
+  let select = DOM.create(`select`, `setting_input`)
+
+  // A preset that was deleted stays listed, so the rule shows what it points at
+  for (let name of presets.includes(rule.preset) ? presets : [rule.preset, ...presets]) {
+    let option = DOM.create(`option`)
+    option.value = name
+    option.textContent = presets.includes(name) ? name : `${name} (missing)`
+    option.selected = name === rule.preset
+    select.append(option)
+  }
+
+  DOM.ev(select, `change`, () => {
+    rule.preset = select.value
+    Prefs.save_schedule()
+  })
+
+  let days = Popups.el(`div`, `schedule_days`)
+
+  for (let [num, letter] of Prefs.days) {
+    let day = Popups.el(`div`, `schedule_day`, letter)
+    DOM.toggle_class(day, `on`, rule.days.includes(num))
+
+    DOM.ev(day, `click`, () => {
+      rule.days = rule.days.includes(num) ? rule.days.filter((d) => d !== num) : [...rule.days, num]
+      DOM.toggle_class(day, `on`, rule.days.includes(num))
+      Prefs.save_schedule()
+    })
+
+    days.append(day)
+  }
+
+  let remove = Popups.icon_button(`close`, () => {
+    Prefs.schedule.splice(i, 1)
+    Prefs.save_schedule()
+    Prefs.render_schedule()
+  })
+
+  row.append(time, select, days, remove)
+  return row
+}
+
+// Send the whole schedule to main; a refused one marks the list
+Prefs.save_schedule = () => {
+  Prefs.set(`schedule`, Prefs.schedule, Prefs.schedule_box)
 }
 
 // Send a setting to main and mark the field if it was refused

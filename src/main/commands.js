@@ -1,7 +1,9 @@
 // The command table. Panel buttons and key shortcuts go through it; the command line and
 // the remote control use Commands.cli.
 // `keys` are default shortcuts; `args: true` marks commands that only the UI sends, with arguments.
-import { app } from 'electron'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { app, dialog } from 'electron'
 import { Adblock } from './adblock.js'
 import { Display } from './display.js'
 import { Downloads } from './downloads.js'
@@ -44,6 +46,7 @@ Commands.list = [
   { id: `recent`, keys: [`CmdOrCtrl+Enter`], run: () => Win.send(`show_recent`) },
   { id: `tile_history`, run: () => Win.send(`show_tile_history`) },
   { id: `toggle_mute`, keys: [`CmdOrCtrl+M`], run: () => Commands.toggle_mute() },
+  { id: `toggle_maximize`, keys: [`F11`], run: () => Spaces.toggle_maximize() },
   { id: `toggle_panel`, keys: [`CmdOrCtrl+Shift+H`], run: () => Win.set_panel_hidden(!Win.panel_hidden) },
   { id: `tile_options`, run: () => Win.send(`show_tile_options`) },
   { id: `devtools`, keys: [`F12`], run: () => Views.toggle_devtools() },
@@ -53,6 +56,8 @@ Commands.list = [
   { id: `downloads_clear`, run: () => Downloads.clear() },
   { id: `download_locations_clear`, run: () => Downloads.clear_locations() },
   { id: `history_clear`, run: () => Commands.history_clear() },
+  { id: `presets_export`, run: () => Commands.export_presets() },
+  { id: `presets_import`, run: () => Commands.import_presets() },
   { id: `reset_settings`, run: () => Commands.reset_settings() },
   { id: `remote_new_token`, run: () => Remote.new_token() },
   { id: `remote_open`, run: () => Remote.open() },
@@ -204,6 +209,10 @@ Commands.cli_run = (action) => {
     return action.cmd === `url` ? Commands.load_tile(found, action.url) : Commands.reload_tile(found)
   }
 
+  if (action.cmd === `maximize`) {
+    return Commands.maximize(action)
+  }
+
   if (action.cmd === `reload_all`) {
     Views.reload_all()
   }
@@ -267,6 +276,36 @@ Commands.load_tile = (tile, text) => {
   return ``
 }
 
+// Maximize a tile in its space, or restore a space's layout when no tile is given
+Commands.maximize = (action) => {
+  if (!action.tile && !action.tile_id) {
+    let space = Spaces.current()
+
+    if (action.space_id) {
+      space = Spaces.get(action.space_id)
+    }
+    else if (action.space) {
+      space = Spaces.resolve(action.space)
+    }
+
+    if (!space) {
+      return action.space_id ? `That space is not open any more` : `No space “${action.space}”`
+    }
+
+    Spaces.set_maximized(space, ``)
+    return ``
+  }
+
+  let found = Commands.find_tile(action)
+
+  if (typeof found === `string`) {
+    return found
+  }
+
+  Spaces.set_maximized(Spaces.find(found.id).space, found.id)
+  return ``
+}
+
 // Reload one tile. A tile without a page (its space was unloaded) loads when shown anyway.
 Commands.reload_tile = (tile) => {
   Recovery.on_success(tile.id)
@@ -281,6 +320,57 @@ Commands.toggle_mute = () => {
   if (tile) {
     Views.set_option(tile.id, `muted`, !tile.muted)
   }
+}
+
+// Save every preset to a file the user picks, to copy them to another Bone
+Commands.export_presets = async () => {
+  if (Presets.list.length === 0) {
+    Win.send(`notify`, `No presets to export`)
+    return
+  }
+
+  let result = await dialog.showSaveDialog(Win.window, {
+    defaultPath: path.join(app.getPath(`downloads`), `bone-presets.json`),
+    filters: [{ name: `Bone presets`, extensions: [`json`] }],
+  })
+
+  if (result.canceled || !result.filePath) {
+    return
+  }
+
+  try {
+    await fs.writeFile(result.filePath, JSON.stringify(Presets.export_data(), null, 2))
+    Win.send(`notify`, `Exported ${Presets.list.length} preset(s)`)
+  }
+  catch (err) {
+    Win.send(`notify`, `Could not export: ${err.message}`)
+  }
+}
+
+// Add the presets of a file the user picks: one made by export, or another Bone's presets.json
+Commands.import_presets = async () => {
+  let result = await dialog.showOpenDialog(Win.window, {
+    properties: [`openFile`],
+    filters: [{ name: `Bone presets`, extensions: [`json`] }],
+  })
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return
+  }
+
+  let data = null
+
+  try {
+    data = JSON.parse(await fs.readFile(result.filePaths[0], `utf8`))
+  }
+  catch (err) {
+    Win.send(`notify`, `Could not read that file: ${err.message}`)
+    return
+  }
+
+  let added = Presets.merge(Presets.clean_list(data))
+  Win.push_state()
+  Win.send(`notify`, added.length ? `Imported ${added.length} preset(s)` : `No presets found in that file`)
 }
 
 // Forget global history
@@ -341,7 +431,14 @@ Commands.go_to_tile = (space_id, tile_id) => {
 
   space.focused_tile = tile_id
 
+  // A maximized space shows the tile that was picked
+  if (Spaces.maximized(space)) {
+    space.maximized = tile_id
+  }
+
   if (space === Spaces.current()) {
+    Win.relayout()
+    Views.show_current()
     Views.focus(tile_id)
     Win.push_state()
   }

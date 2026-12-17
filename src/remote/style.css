@@ -403,3 +403,30 @@ input:focus {
     margin-left: 34px;
   }
 }
+
+/* Previews of the tiles in the layout maps, with the number on a small label */
+
+.layout_map .cell.shot {
+  background-size: cover;
+  background-position: top left;
+  place-items: start;
+}
+
+.layout_map .cell.shot .cell_num {
+  margin: 4px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--theme), transparent 15%);
+}
+
+.layout_map .cell.shot:hover {
+  filter: brightness(1.15);
+}
+
+.layout_map .cell.maximized {
+  border-color: var(--accent);
+}
+
+.layout_map .cell.shot.failing {
+  border-color: var(--bad);
+}

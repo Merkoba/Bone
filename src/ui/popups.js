@@ -29,7 +29,7 @@ Popups.create = (options = {}) => {
 Popups.init = () => {
   Popups.menu = Popups.create({ id: `menu`, window_width: `560px` })
   Popups.swap = Popups.create({ id: `swap`, window_width: `480px` })
-  Popups.space_options = Popups.create({ id: `space_options`, window_width: `380px` })
+  Popups.space_options = Popups.create({ id: `space_options`, window_width: `440px` })
   Popups.preset = Popups.create({ id: `preset`, window_width: `420px` })
   Popups.presets = Popups.create({ id: `presets`, window_width: `520px` })
   Popups.about = Popups.create({ id: `about`, window_width: `440px` })
@@ -144,12 +144,13 @@ Popups.show_menu = () => {
   Popups.show(Popups.menu, root)
 }
 
-// Show the About popup: icon, versions and the 1.0 story
+// Show the About popup: icon, maker, versions and the 1.0 story
 Popups.show_about = () => {
   let root = Popups.el(`div`, `about`)
   let icon = DOM.create(`img`, `about_icon`)
   icon.src = `../../assets/icon.png`
   root.append(icon, Popups.el(`div`, `popup_title`, `Bone ${App.info.version}`))
+  root.append(Popups.el(`div`, `help center`, `Made by Merkoba`))
   root.append(Popups.el(`div`, `help center`, `Electron ${App.info.electron} · Chromium ${App.info.chrome}`))
 
   let story = [
@@ -232,7 +233,7 @@ Popups.show_space_options = () => {
     })
   }
 
-  let make = Popups.el(`div`, `button_row`)
+  let make = Popups.el(`div`, `space_grid`)
 
   make.append(
     action(`New space`, `new_space`),
@@ -243,7 +244,7 @@ Popups.show_space_options = () => {
     }),
   )
 
-  let close = Popups.el(`div`, `button_row`)
+  let close = Popups.el(`div`, `space_grid five`)
 
   close.append(
     action(`This`, `close_space`, { id, which: `this` }),
@@ -378,6 +379,14 @@ Popups.render_presets = () => {
     root.append(item)
   }
 
+  let files = Popups.el(`div`, `button_row presets_files`)
+
+  files.append(
+    Popups.button(`Import`, () => bone.send(`presets_import`), `quiet`),
+    Popups.button(`Export`, () => bone.send(`presets_export`), `quiet`),
+  )
+
+  root.append(files)
   let autostart = presets.filter((p) => p.autostart).sort((a, b) => a.autostart_order - b.autostart_order)
 
   if (autostart.length > 0) {

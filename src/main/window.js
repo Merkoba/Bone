@@ -144,9 +144,17 @@ Win.relayout = () => {
 
   let bounds = Win.window.getContentBounds()
   let space = Spaces.current()
-  Win.rects = Layout.compute_rects(space.layout, Win.tile_bounds(), Settings.data.resize_handle_size)
+  Win.rects = Win.space_rects(space)
   Win.ui.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height })
   Views.position(Win.rects.tiles)
+
+  // Hidden tiles of background spaces get their places too, so their pages lay out at the
+  // size they will be shown at (scroll pins and screenshots need a real size)
+  for (let other of Spaces.list) {
+    if (other !== space) {
+      Views.position(Win.space_rects(other).tiles)
+    }
+  }
 
   // A fullscreen video covers the whole window, panel included
   let full = Views.fullscreen && Views.get(Views.fullscreen)
@@ -157,6 +165,18 @@ Win.relayout = () => {
   }
 
   Win.push_state()
+}
+
+// Tile and handle rectangles of a space in the tile area. A maximized tile takes the whole
+// area, and there are no gaps to drag.
+Win.space_rects = (space) => {
+  let maximized = Spaces.maximized(space)
+
+  if (maximized) {
+    return { tiles: [{ id: maximized, ...Win.tile_bounds() }], handles: [] }
+  }
+
+  return Layout.compute_rects(space.layout, Win.tile_bounds(), Settings.data.resize_handle_size)
 }
 
 // Put the UI view above the tiles. Reasons: `overlay` (a popup is open), `url` (the URL
@@ -244,6 +264,7 @@ Win.ui_state = () => {
     panel_hidden: Win.panel_hidden,
     layout: space.layout,
     keep_alive: space.keep_alive,
+    maximized: Spaces.maximized(space),
     gap: Settings.data.resize_handle_size,
     tiles,
     handles: Win.rects.handles,

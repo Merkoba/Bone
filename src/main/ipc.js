@@ -4,6 +4,7 @@ import { Commands } from './commands.js'
 import { History } from './history.js'
 import { Layout } from './layout.js'
 import { Permissions } from './permissions.js'
+import { Pins } from './pins.js'
 import { Remote } from './remote.js'
 import { Spaces } from './spaces.js'
 import { Views } from './views.js'
@@ -45,6 +46,7 @@ Ipc.invokes = {
   },
   normalize_layout: (tree) => Layout.normalize(tree),
   set_tile_option: (args) => Views.set_option(args.id, args.key, args.value),
+  pin_here: (id) => Ipc.pin_here(String(id || ``)),
   set_setting: (args) => Commands.set_setting(args.key, args.value),
   permission_add: (args) => Commands.permission_change(() => Permissions.add(args.origin, args.permission)),
   permission_remove: (args) => Commands.permission_change(() => Permissions.remove(args.origin, args.permission)),
@@ -53,6 +55,12 @@ Ipc.invokes = {
   tile_history: () => Views.history_entries(),
   find_open: (url) => Ipc.find_open(String(url || ``)),
   remote_info: () => Remote.info(),
+}
+
+// Pin a tile to where it is scrolled now. Returns the position, or null if it could not be read.
+Ipc.pin_here = async (id) => {
+  let position = await Pins.position(id)
+  return position && Views.set_option(id, `pin`, position) ? position : null
 }
 
 // Find a tile, other than the focused one, that shows this URL

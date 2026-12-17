@@ -87,6 +87,28 @@ test(`bad API requests get a reason`, () => {
   assert.ok(RemoteRules.action(`status`, {}).error)
 })
 
+test(`maximize takes a tile, or nothing to restore the layout`, () => {
+  assert.deepEqual(RemoteRules.action(`maximize`, { tile: 2 }).action, { cmd: `maximize`, tile: 2, tile_id: ``, space: ``, space_id: `` })
+  assert.deepEqual(RemoteRules.action(`maximize`, { tile_id: `ab12` }).action, { cmd: `maximize`, tile: 0, tile_id: `ab12`, space: ``, space_id: `` })
+  assert.deepEqual(RemoteRules.action(`maximize`, { space: `news` }).action, { cmd: `maximize`, tile: 0, tile_id: ``, space: `news`, space_id: `` })
+  assert.deepEqual(RemoteRules.action(`maximize`, { tile: 0 }).action.tile, 0)
+  assert.ok(RemoteRules.action(`maximize`, { tile: `two` }).error)
+  assert.ok(RemoteRules.action(`maximize`, { tile: -1 }).error)
+})
+
+test(`screenshot requests name a tile, and may ask for a width and format`, () => {
+  let shot = (query) => RemoteRules.shot_query(new URLSearchParams(query))
+  assert.deepEqual(shot(`tile=2`).shot, { tile: 2, tile_id: ``, space: ``, width: 0, format: `png` })
+  assert.deepEqual(shot(`tile_id=ab12&width=480&format=jpeg`).shot, { tile: 0, tile_id: `ab12`, space: ``, width: 480, format: `jpeg` })
+  assert.deepEqual(shot(`space=news&tile=1`).shot.space, `news`)
+  assert.ok(shot(``).error)
+  assert.ok(shot(`tile=0`).error)
+  assert.ok(shot(`tile=1&width=-5`).error)
+  assert.ok(shot(`tile=1&width=99999`).error)
+  assert.ok(shot(`tile=1&format=gif`).error)
+  assert.ok(shot(`tile_id=../x`).error)
+})
+
 test(`the control center's files exist`, () => {
   let src = path.join(import.meta.dirname, `../src`)
 

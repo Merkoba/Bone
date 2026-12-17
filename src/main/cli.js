@@ -1,7 +1,8 @@
 // Command line flags. Parsing is pure so it can be tested; running is in index.js.
 //   Start-up:  --preset <name>  --fullscreen  --kiosk  --hide-panel
 //   Remote (sent to the running Bone):  --open-preset <name>  --space <number or name>
-//              --url <tile number> <url>  --reload-all  --next-space  --prev-space  --quit
+//              --url <tile number> <url>  --maximize <tile number, 0 restores>
+//              --reload-all  --next-space  --prev-space  --quit
 export const Cli = {}
 
 // How many values each flag takes
@@ -10,6 +11,7 @@ Cli.flags = {
   '--open-preset': 1,
   '--space': 1,
   '--url': 2,
+  '--maximize': 1,
   '--reload-all': 0,
   '--next-space': 0,
   '--prev-space': 0,
@@ -64,6 +66,13 @@ Cli.add = (result, flag, values) => {
 
     if (Number.isInteger(tile) && tile >= 1) {
       result.actions.push({ cmd: `url`, tile, url: values[1] })
+    }
+  }
+  else if (flag === `--maximize`) {
+    let tile = parseInt(values[0])
+
+    if (Number.isInteger(tile) && tile >= 0) {
+      result.actions.push({ cmd: `maximize`, tile })
     }
   }
   else if (flag === `--fullscreen` || flag === `--kiosk` || flag === `--hide-panel`) {

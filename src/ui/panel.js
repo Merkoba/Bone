@@ -5,7 +5,7 @@ const Panel = {}
 Panel.inside = false
 Panel.hovering = false
 Panel.timer = null
-Panel.hide_delay = 400
+Panel.hide_delay = 1000
 Panel.notice_timer = null
 Panel.notice_ms = 4000
 
@@ -14,6 +14,7 @@ Panel.init = () => {
   DOM.ev(`#panel_menu`, `click`, Popups.show_menu)
   DOM.ev(`#panel_menu`, `middle_click`, Popups.show_about)
   DOM.ev(`#panel_tile`, `click`, TileOptions.show)
+  DOM.ev(`#panel_tile`, `middle_click`, () => bone.send(`toggle_maximize`))
   DOM.ev(`#panel_mute`, `click`, () => bone.send(`toggle_mute`))
   DOM.ev(`#panel`, `mouseenter`, Panel.on_enter)
   DOM.ev(`#panel`, `mouseleave`, Panel.on_leave)
@@ -179,6 +180,7 @@ Panel.render = () => {
   let focused = DOM.el(`#panel_focused`)
   focused.textContent = tile ? `${tile.num}/${count}` : `-`
   DOM.toggle_class(focused, `single`, count < 2)
+  DOM.toggle_class(focused, `maximized`, Boolean(App.state.maximized))
   DOM.toggle_class(`#panel_back`, `disabled`, !tile || !tile.can_go_back)
   let zoom = tile ? tile.zoom : 1
   DOM.el(`#panel_zoom_label`).textContent = zoom === 1 ? `` : `${Math.round(zoom * 100)}%`

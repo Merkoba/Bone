@@ -114,11 +114,51 @@ RemoteRules.action = (route, body) => {
     return { action: { cmd: `url`, tile, tile_id, url, space } }
   }
 
+  // With a tile it fills its space; without one the space shows its whole layout again
+  if (route === `maximize`) {
+    if (tile !== undefined && !(Number.isInteger(tile) && tile >= 0)) {
+      return { error: `tile must be a number from 1, or 0 to restore the layout` }
+    }
+
+    return { action: { cmd: `maximize`, tile: tile || 0, tile_id, space, space_id } }
+  }
+
   if (route === `reload`) {
     return good_tile ? { action: { cmd: `reload`, tile, tile_id, space } } : { error: `tile (a number from 1) or tile_id is needed` }
   }
 
   return { error: `unknown command: ${route}` }
+}
+
+// Screenshots are at most this wide; a smaller `width` scales them down
+RemoteRules.max_shot_width = 3840
+
+// Read the query of a screenshot request: which tile, how wide and in what format.
+// Takes URLSearchParams. Returns {shot} or {error}.
+RemoteRules.shot_query = (params) => {
+  let tile_id = RemoteRules.id_ref(params.get(`tile_id`))
+  let tile = parseInt(params.get(`tile`) || ``)
+  let space = RemoteRules.space_ref(params.get(`space`) || ``)
+  let width = parseInt(params.get(`width`) || `0`)
+  let format = params.get(`format`) || `png`
+
+  if (!tile_id && !(tile >= 1)) {
+    return { error: `tile (a number from 1) or tile_id is needed` }
+  }
+
+  if (space === null) {
+    return { error: `space must be a number from 1 or a preset name` }
+  }
+
+  if (!Number.isInteger(width) || width < 0 || width > RemoteRules.max_shot_width) {
+    return { error: `width must be a number of pixels up to ${RemoteRules.max_shot_width}` }
+  }
+
+  if (format !== `png` && format !== `jpeg`) {
+    return { error: `format must be png or jpeg` }
+  }
+
+  return { shot: { tile: tile_id ? 0 : tile, tile_id, space, width, format } }
 }
 
 // Names of virtual interfaces made by Docker, libvirt, VMware and VirtualBox. Other

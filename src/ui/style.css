@@ -129,6 +129,12 @@ body {
   color: var(--muted);
 }
 
+/* One tile fills the space for now */
+#panel_focused.maximized {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 #panel_zoom {
   display: flex;
   align-items: center;
@@ -171,8 +177,9 @@ body {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
-#url::placeholder {
+::placeholder {
   color: var(--muted);
+  opacity: 1;
 }
 
 /* Gaps, handles, focus frame */
@@ -355,7 +362,7 @@ body.dragging_vertical {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .list_item .button_row, .menu_bottom .button_row {
@@ -400,8 +407,24 @@ body.dragging_vertical {
   background: transparent;
 }
 
+/* Space options: equal-width buttons that span the popup so both rows line up */
+.space_grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.space_grid.five {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.space_grid .button {
+  padding: 6px 4px;
+  text-align: center;
+}
+
 .section_title {
-  margin: 12px 0 4px;
+  margin: 18px 0 8px;
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
@@ -622,14 +645,12 @@ body.dragging_vertical {
   text-align: left;
 }
 
-/* Auto-hide: the panel slides up and leaves a thin strip to hover */
-
-#panel {
-  transition: transform 150ms ease-out;
-}
+/* Auto-hide: the panel moves up and leaves a thin strip to hover. The strip must not be a
+drag region, since drag regions swallow mouse events and the hover would never fire. */
 
 #panel.tucked {
   transform: translateY(calc(4px - var(--panel_height)));
+  -webkit-app-region: no-drag;
 }
 
 /* Short messages in the panel */
@@ -680,30 +701,47 @@ body.dragging_vertical {
   color: var(--muted);
 }
 
-/* Settings */
+/* Settings and tile options. Their parts stack with an even gap between them, so text,
+   fields and buttons never touch; section titles add more room above them. */
 
-.settings {
+.settings, .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   text-align: left;
 }
 
 .settings .popup_title {
   text-align: center;
+  margin-bottom: 0;
+}
+
+.settings .section_title {
+  margin: 14px 0 0;
+}
+
+.settings .help, .settings .help.center {
+  margin: 0;
+}
+
+/* Buttons line up with the fields and labels on the left */
+.settings .button_row {
+  justify-content: flex-start;
 }
 
 .setting_row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 3px 0;
+  gap: 16px;
+  min-height: 30px;
   cursor: pointer;
 }
 
 .setting_block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 3px 0;
+  gap: 6px;
 }
 
 .setting_input {
@@ -745,8 +783,7 @@ body.dragging_vertical {
 
 .permission_form {
   display: flex;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 10px;
 }
 
 .permission_form .setting_input:first-child {
@@ -755,16 +792,12 @@ body.dragging_vertical {
 }
 
 .settings_buttons {
-  margin-top: 18px;
+  margin-top: 14px;
 }
 
 .remote_box .list_text {
   user-select: text;
   font: 13px ui-monospace, monospace;
-}
-
-.remote_box .button_row {
-  margin-top: 8px;
 }
 
 .setting_input.remote_token {
@@ -834,4 +867,55 @@ body.dragging_vertical {
   padding: 8px 10px;
   resize: vertical;
   font: 13px ui-monospace, monospace;
+}
+
+/* Schedule rules in the settings: time, preset, days, remove */
+
+.schedule.invalid {
+  box-shadow: 0 0 0 1px #e07070;
+  border-radius: 6px;
+}
+
+.schedule_row {
+  padding: 2px 0;
+}
+
+.schedule_row .setting_input[type="time"] {
+  width: 130px;
+}
+
+.schedule_row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.schedule_days {
+  display: flex;
+  gap: 2px;
+}
+
+.schedule_day {
+  width: 20px;
+  height: 22px;
+  line-height: 22px;
+  text-align: center;
+  font-size: 11px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--muted);
+  user-select: none;
+}
+
+.schedule_day:hover {
+  background: var(--hover);
+}
+
+.schedule_day.on {
+  background: var(--accent);
+  color: var(--theme);
+  font-weight: 600;
+}
+
+.presets_files {
+  margin-top: 14px;
 }

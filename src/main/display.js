@@ -1,6 +1,7 @@
 // Features for unattended displays, driven by one timer: auto-refresh per tile, space rotation,
-// suspending background spaces, and keeping the screen awake.
+// the schedule, suspending background spaces, and keeping the screen awake.
 import { powerSaveBlocker } from 'electron'
+import { Schedule } from './schedule.js'
 import { Settings } from './settings.js'
 import { Spaces } from './spaces.js'
 import { Views } from './views.js'
@@ -14,6 +15,9 @@ Display.hidden_since = new Map()
 Display.rotated = Date.now()
 Display.blocker = null
 Display.tick_ms = 1000
+
+// The start of the schedule rule that was last acted on, so each start acts once
+Display.schedule_key = ``
 
 // After the user touches something, they count as busy for this long
 Display.idle_ms = 60000
@@ -29,6 +33,7 @@ Display.tick = () => {
   let now = Date.now()
   Display.check_refresh(now)
   Display.check_rotation(now)
+  Display.check_schedule(now)
   Display.check_suspend(now)
 }
 
@@ -103,6 +108,34 @@ Display.check_rotation = (now) => {
     Display.rotated = now
     Spaces.go((Spaces.index + 1) % Spaces.list.length)
   }
+}
+
+// Show the preset of the schedule rule in effect, once each time a rule starts. At launch the
+// rule already in effect is shown. A rule that starts later, while someone uses Bone, waits for them.
+Display.check_schedule = (now) => {
+  let rules = Schedule.clean(Settings.data.schedule) || []
+  let due = rules.length ? Schedule.due(rules, new Date(now)) : null
+
+  if (!due || due.key === Display.schedule_key) {
+    return
+  }
+
+  // At launch the rule in effect is shown right away: the window getting the pointer
+  // when it opens counts as activity, which would hold it back for a minute
+  let launching = !Display.schedule_key
+
+  if (!launching && (Display.busy(now) || Win.raise_reasons.size > 0)) {
+    return
+  }
+
+  Display.schedule_key = due.key
+
+  if (!Spaces.show_preset(due.rule.preset)) {
+    console.info(`Schedule: no preset named "${due.rule.preset}"`)
+    return
+  }
+
+  console.info(`Schedule: showing "${due.rule.preset}" (from ${due.rule.time})`)
 }
 
 // Close the pages of spaces that have been in the background for too long, unless the

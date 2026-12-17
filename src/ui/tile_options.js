@@ -1,5 +1,5 @@
-// Options of the focused tile: auto-refresh, mute, login and custom CSS, plus whether its
-// space stays loaded in the background. Main checks every value.
+// Options of the focused tile: auto-refresh, mute, dark mode, scroll pin, login and custom CSS,
+// plus maximizing it and whether its space stays loaded in the background. Main checks every value.
 const TileOptions = {}
 
 // Create the popup
@@ -25,7 +25,12 @@ TileOptions.show = () => {
   muted.type = `checkbox`
   muted.checked = tile.muted
   DOM.ev(muted, `change`, () => set(`muted`, muted.checked, muted))
-  root.append(Prefs.row(`Reload every (seconds, 0 = never)`, refresh), Prefs.row(`Muted`, muted))
+  let dark = DOM.create(`input`)
+  dark.type = `checkbox`
+  dark.checked = tile.dark
+  DOM.ev(dark, `change`, () => set(`dark`, dark.checked, dark))
+  root.append(Prefs.row(`Reload every (seconds, 0 = never)`, refresh), Prefs.row(`Muted`, muted), Prefs.row(`Dark mode (inverts the page)`, dark))
+  root.append(TileOptions.pin_section(tile))
   root.append(Popups.el(`div`, `section_title`, `Login`))
   let login = Prefs.input(`text`, tile.partition, (el) => set(`partition`, el.value, el))
   login.placeholder = `Shared`
@@ -48,7 +53,48 @@ TileOptions.show = () => {
   keep.checked = App.state.keep_alive
   DOM.ev(keep, `change`, () => bone.send(`keep_alive`, keep.checked))
   root.append(Prefs.row(`Keep this space loaded in the background`, keep))
+  let max_text = App.state.maximized ? `Show every tile` : `Maximize this tile`
+
+  let maximize = Popups.button(max_text, () => {
+    TileOptions.popup.close()
+    bone.send(`toggle_maximize`)
+  })
+
+  let max_row = Popups.el(`div`, `button_row`)
+  max_row.append(maximize)
+  root.append(max_row, Popups.el(`div`, `help`, `A maximized tile fills the space until you restore it (F11, or middle click on the sliders).`))
   Popups.show(TileOptions.popup, root)
+}
+
+// The scroll pin: a saved position or an element to scroll to after every load
+TileOptions.pin_section = (tile) => {
+  let box = Popups.el(`div`, `stack`)
+  box.append(Popups.el(`div`, `section_title`, `Scroll pin`))
+  let status = Popups.el(`div`, `help`, TileOptions.pin_text(tile.pin))
+
+  let here = Popups.button(`Pin here`, async () => {
+    let pin = await bone.invoke(`pin_here`, tile.id)
+    status.textContent = pin ? TileOptions.pin_text(pin) : `Could not read where this page is scrolled`
+  })
+
+  let clear = Popups.button(`Unpin`, async () => {
+    if (await TileOptions.set(tile.id, `pin`, null)) {
+      status.textContent = TileOptions.pin_text(null)
+    }
+  }, `quiet`)
+
+  let buttons = Popups.el(`div`, `button_row`)
+  buttons.append(here, clear)
+  let selector = Prefs.input(`text`, tile.pin_selector, (el) => TileOptions.set(tile.id, `pin_selector`, el.value, el))
+  selector.placeholder = `#chart, .forecast`
+  box.append(status, buttons, Prefs.row(`Or scroll to the element`, selector))
+  box.append(Popups.el(`div`, `help`, `After every load and refresh the tile goes back to the pin, until you scroll it yourself. An element, given as a CSS selector, wins over the position.`))
+  return box
+}
+
+// Describe a pinned scroll position
+TileOptions.pin_text = (pin) => {
+  return pin ? `Pinned at ${pin.x}, ${pin.y} px` : `Not pinned`
 }
 
 // Send an option to main and mark the field if it was refused

@@ -29,7 +29,7 @@ Remote.headers = {
   'Cache-Control': `no-store`,
   'X-Content-Type-Options': `nosniff`,
   'Referrer-Policy': `no-referrer`,
-  'Content-Security-Policy': `default-src 'self'; img-src 'self' data: http: https:; frame-ancestors 'none'; form-action 'none'`,
+  'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob: http: https:; frame-ancestors 'none'; form-action 'none'`,
 }
 
 // Start, restart or stop the server to match the settings. Resolves when it is done.
@@ -162,9 +162,14 @@ Remote.guard = (res, fn) => {
     fn()
   }
   catch (err) {
-    console.error(`Remote control:`, err)
-    Remote.send(res, 500, { ok: false, error: `Bone failed to answer: ${err.message}` })
+    Remote.fail(res, err)
   }
+}
+
+// Log an error and answer it with a 500
+Remote.fail = (res, err) => {
+  console.error(`Remote control:`, err)
+  Remote.send(res, 500, { ok: false, error: `Bone failed to answer: ${err.message}` })
 }
 
 // Answer a request: the page's files, or the API
@@ -172,7 +177,7 @@ Remote.route = (req, res) => {
   let url = new URL(req.url, `http://bone`)
 
   if (url.pathname.startsWith(`/api/`)) {
-    Remote.api(req, res, url.pathname.slice(5))
+    Remote.api(req, res, url.pathname.slice(5), url)
     return
   }
 
@@ -195,7 +200,7 @@ Remote.route = (req, res) => {
 }
 
 // Answer an API request. GET status reads; POST runs a command.
-Remote.api = (req, res, route) => {
+Remote.api = (req, res, route, url) => {
   if (!RemoteRules.authorized(req.headers.authorization, Settings.data.remote_token)) {
     Remote.send(res, 401, { ok: false, error: `Wrong or missing token` })
     return
@@ -203,6 +208,11 @@ Remote.api = (req, res, route) => {
 
   if (route === `status` && req.method === `GET`) {
     Remote.send(res, 200, { ok: true, ...Remote.status() })
+    return
+  }
+
+  if (route === `screenshot` && req.method === `GET`) {
+    Remote.screenshot(res, url.searchParams).catch((err) => Remote.fail(res, err))
     return
   }
 
@@ -241,6 +251,55 @@ Remote.run_command = (res, route, text) => {
 
   let error = Commands.cli(result.action)
   Remote.send(res, error ? 404 : 200, error ? { ok: false, error } : { ok: true })
+}
+
+// Answer with a picture of a tile. A hidden tile (in a background space, or behind a
+// maximized tile) gives its last picture; one that was never on screen answers 404.
+Remote.screenshot = async (res, params) => {
+  let query = RemoteRules.shot_query(params)
+
+  if (query.error) {
+    Remote.send(res, 400, { ok: false, error: query.error })
+    return
+  }
+
+  let found = Commands.find_tile(query.shot)
+
+  if (typeof found === `string`) {
+    Remote.send(res, 404, { ok: false, error: found })
+    return
+  }
+
+  let wc = Views.contents(found.id)
+
+  if (!wc) {
+    Remote.send(res, 404, { ok: false, error: `That tile is not loaded` })
+    return
+  }
+
+  // Chromium refuses to capture a page that was never drawn on screen
+  let image = await wc.capturePage().catch(() => null)
+
+  if (!image || image.isEmpty()) {
+    Remote.send(res, 404, { ok: false, error: `That tile has not been on screen yet` })
+    return
+  }
+
+  let width = query.shot.width
+
+  if (width && width < image.getSize().width) {
+    image = image.resize({ width, quality: `good` })
+  }
+
+  let jpeg = query.shot.format === `jpeg`
+  let data = jpeg ? image.toJPEG(80) : image.toPNG()
+
+  if (res.headersSent || res.destroyed) {
+    return
+  }
+
+  res.writeHead(200, { ...Remote.headers, 'Content-Type': jpeg ? `image/jpeg` : `image/png` })
+  res.end(data)
 }
 
 // Read a request body as text, or null if it grows past the limit
@@ -307,7 +366,15 @@ Remote.status = () => {
       }
     })
 
-    return { id: space.id, num: i + 1, name: space.preset_name, current: i === Spaces.index, keep_alive: space.keep_alive, tiles }
+    return {
+      id: space.id,
+      num: i + 1,
+      name: space.preset_name,
+      current: i === Spaces.index,
+      keep_alive: space.keep_alive,
+      maximized: Spaces.maximized(space),
+      tiles,
+    }
   })
 
   return {

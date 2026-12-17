@@ -9,12 +9,18 @@ Presets.version = 1
 // Load presets, dropping any that are broken
 Presets.load = () => {
   let data = Storage.load(`presets`, { version: Presets.version, presets: [] })
-  Presets.list = []
+  Presets.list = Presets.clean_list(data)
+}
 
-  for (let preset of data.presets) {
-    if (preset && typeof preset.name === `string` && preset.name && Model.valid_snapshot(preset.space)) {
-      Presets.list.push({
-        name: preset.name,
+// The good presets of a presets file's data, dropping any that are broken
+Presets.clean_list = (data) => {
+  let list = data && Array.isArray(data.presets) ? data.presets : []
+  let clean = []
+
+  for (let preset of list) {
+    if (preset && typeof preset.name === `string` && preset.name.trim() && Model.valid_snapshot(preset.space)) {
+      clean.push({
+        name: preset.name.trim(),
         autostart: Boolean(preset.autostart),
         autostart_order: Number(preset.autostart_order) || 0,
         autoupdate: Boolean(preset.autoupdate),
@@ -22,6 +28,39 @@ Presets.load = () => {
       })
     }
   }
+
+  return clean
+}
+
+// The data of a presets file with every preset, as export writes it
+Presets.export_data = () => {
+  return { version: Presets.version, presets: Presets.list }
+}
+
+// Add presets from an imported file. Nothing is replaced: a name that is taken gets a number,
+// like `news (2)`. Imported presets do not autostart, so the next start stays the same.
+// Returns the names they were added with.
+Presets.merge = (incoming) => {
+  let added = []
+
+  for (let preset of incoming) {
+    let name = preset.name
+    let num = 2
+
+    while (Presets.get(name)) {
+      name = `${preset.name} (${num})`
+      num += 1
+    }
+
+    Presets.list.push({ ...preset, name, autostart: false, autostart_order: 0 })
+    added.push(name)
+  }
+
+  if (added.length > 0) {
+    Presets.save()
+  }
+
+  return added
 }
 
 // Save presets to disk

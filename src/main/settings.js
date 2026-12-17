@@ -1,5 +1,6 @@
 // User settings, stored in settings.json
 import { Navigation } from './navigation.js'
+import { Schedule } from './schedule.js'
 import { Storage } from './storage.js'
 
 export const Settings = {}
@@ -19,6 +20,7 @@ Settings.defaults = {
   keep_awake: false,
   rotate_seconds: 0,
   suspend_minutes: 0,
+  schedule: [],
   adblock: `full`,
   remote_enabled: false,
   remote_lan: false,
@@ -33,7 +35,7 @@ Settings.defaults = {
 Settings.editable = [
   `theme`, `auto_hide_panel`, `ghost_tiles`, `resize_handle_size`, `wrap_on_tile_cycle`,
   `wrap_on_space_cycle`, `startpage`, `searchpage`, `zoom_step`, `keep_awake`, `rotate_seconds`,
-  `suspend_minutes`, `adblock`, `remote_enabled`, `remote_lan`, `remote_port`,
+  `suspend_minutes`, `schedule`, `adblock`, `remote_enabled`, `remote_lan`, `remote_port`,
 ]
 
 // Load settings and write them back, so the file always lists every key
@@ -68,6 +70,8 @@ Settings.clean = (key, value) => {
     rotate_seconds: (v) => (Number.isInteger(v) && (v === 0 || (v >= 5 && v <= 86400)) ? v : undefined),
     // Off, or after 1 minute to a week
     suspend_minutes: (v) => (Number.isInteger(v) && v >= 0 && v <= 10080 ? v : undefined),
+    // Times of day to show a preset
+    schedule: (v) => Schedule.clean(v),
     adblock: (v) => ([`full`, `network`, `off`].includes(v) ? v : undefined),
     remote_enabled: bool,
     remote_lan: bool,

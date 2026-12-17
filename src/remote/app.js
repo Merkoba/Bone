@@ -1,11 +1,21 @@
 // Bone's control center: shows every space and tile of a running Bone and changes them
-// through its HTTP API. Polls the status every few seconds.
+// through its HTTP API. Polls the status every few seconds, and fetches small screenshots
+// of the tiles for the layout maps.
 const Control = {}
 Control.token = ``
 Control.status = null
 Control.poll_ms = 3000
 Control.timeout_ms = 8000
 Control.timer = null
+
+// Previews of tiles: tile id -> {url (a blob: URL), at (when it was fetched)}.
+// Hidden tiles change less on screen (and a tile never shown has no picture), so they
+// are fetched again less often than those on screen.
+Control.shots = new Map()
+Control.shots_loading = new Set()
+Control.shot_width = 480
+Control.shot_ms = 10000
+Control.hidden_shot_ms = 60000
 
 // Id of the tile whose address is being edited, or empty.
 // Redraws wait while one is open, so polling never wipes what is being typed.
@@ -111,6 +121,7 @@ Control.refresh = async () => {
     // A drawing error must not stop the polling; the next status may draw fine
     try {
       Control.render()
+      Control.update_shots()
     }
     catch (err) {
       console.error(err)
@@ -139,6 +150,76 @@ Control.command = async (route, body = {}) => {
 
   Control.refresh()
   return data.ok
+}
+
+// Fetch the previews that are missing or old, and forget those of tiles that are gone
+Control.update_shots = () => {
+  let now = Date.now()
+  let alive = new Set()
+
+  for (let space of Control.status.spaces) {
+    for (let tile of space.tiles) {
+      alive.add(tile.id)
+      let shot = Control.shots.get(tile.id)
+      let on_screen = space.current && (!space.maximized || space.maximized === tile.id)
+      let max_age = on_screen ? Control.shot_ms : Control.hidden_shot_ms
+
+      if (tile.loaded && (!shot || now - shot.at >= max_age)) {
+        Control.fetch_shot(tile.id)
+      }
+    }
+  }
+
+  for (let [id, shot] of Control.shots) {
+    if (!alive.has(id)) {
+      URL.revokeObjectURL(shot.url)
+      Control.shots.delete(id)
+    }
+  }
+}
+
+// Fetch one tile's preview and put it on its cell. A tile with nothing to show keeps the
+// old preview, and is tried again next time.
+Control.fetch_shot = async (id) => {
+  if (Control.shots_loading.has(id)) {
+    return
+  }
+
+  Control.shots_loading.add(id)
+  let headers = { Authorization: `Bearer ${Control.token}` }
+  let query = `tile_id=${encodeURIComponent(id)}&width=${Control.shot_width}&format=jpeg`
+
+  try {
+    let res = await fetch(`/api/screenshot?${query}`, { headers, signal: AbortSignal.timeout(Control.timeout_ms) })
+
+    if (res.ok) {
+      let old = Control.shots.get(id)
+      Control.shots.set(id, { url: URL.createObjectURL(await res.blob()), at: Date.now() })
+
+      if (old) {
+        URL.revokeObjectURL(old.url)
+      }
+
+      Control.paint_shot(id)
+    }
+  }
+  catch (err) {
+    // Offline or timed out; the status poll shows that already
+  }
+  finally {
+    Control.shots_loading.delete(id)
+  }
+}
+
+// Show a tile's preview on its cell in the layout map, if both are there
+Control.paint_shot = (id) => {
+  let shot = Control.shots.get(id)
+  let cell = DOM.el(`.cell[data-tile="${id}"]`)
+
+  if (shot && cell) {
+    cell.style.backgroundImage = `url("${shot.url}")`
+    DOM.add_class(cell, `shot`)
+  }
 }
 
 // Show the token form
@@ -224,6 +305,10 @@ Control.space_card = (space) => {
   title.append(Control.el(`span`, `space_num`, space.num), Control.el(`span`, ``, space.name || `Space ${space.num}`))
   head.append(title)
 
+  if (space.maximized) {
+    head.append(Control.button(`Show all tiles`, () => Control.command(`maximize`, { space_id: space.id }), ``, `One tile fills this space; show the whole layout again`))
+  }
+
   if (space.current) {
     head.append(Control.el(`span`, `badge on`, `On screen`))
   }
@@ -235,7 +320,7 @@ Control.space_card = (space) => {
   let list = Control.el(`div`, `tiles`)
 
   for (let tile of space.tiles) {
-    list.append(Control.tile_row(tile))
+    list.append(Control.tile_row(tile, space))
   }
 
   card.append(list)
@@ -247,7 +332,10 @@ Control.layout_map = (space) => {
   let map = Control.el(`div`, `layout_map`)
 
   for (let tile of space.tiles) {
-    let cell = Control.el(`div`, `cell ${Control.tile_state(tile)}`, tile.num)
+    let cell = Control.el(`div`, `cell ${Control.tile_state(tile)}`)
+    cell.dataset.tile = tile.id
+    cell.append(Control.el(`span`, `cell_num`, tile.num))
+    DOM.toggle_class(cell, `maximized`, space.maximized === tile.id)
     cell.style.left = `${tile.rect.x}%`
     cell.style.top = `${tile.rect.y}%`
     cell.style.width = `${tile.rect.width}%`
@@ -256,6 +344,9 @@ Control.layout_map = (space) => {
     DOM.ev(cell, `click`, () => Control.start_edit(tile))
     map.append(cell)
   }
+
+  // Previews are painted once the cells are in the page
+  queueMicrotask(() => space.tiles.forEach((tile) => Control.paint_shot(tile.id)))
 
   return map
 }
@@ -270,7 +361,7 @@ Control.tile_state = (tile) => {
 }
 
 // One tile: number, favicon, title and address, state, and its buttons or address editor
-Control.tile_row = (tile) => {
+Control.tile_row = (tile, space) => {
   let row = Control.el(`div`, `tile ${Control.tile_state(tile)}`)
   row.dataset.tile = tile.id
   let num = Control.el(`span`, `tile_num`, tile.num)
@@ -314,7 +405,12 @@ Control.tile_row = (tile) => {
 
   let buttons = Control.el(`div`, `tile_buttons`)
 
+  let maximize = space.maximized === tile.id ?
+    Control.button(`⤡`, () => Control.command(`maximize`, { space_id: space.id }), `icon`, `Show every tile of this space`) :
+    Control.button(`⤢`, () => Control.command(`maximize`, { tile_id: tile.id }), `icon`, `Let this tile fill its space`)
+
   buttons.append(
+    maximize,
     Control.button(`↻`, () => Control.command(`reload`, { tile_id: tile.id }), `icon`, `Reload`),
     Control.button(`Change`, () => Control.start_edit(tile), ``, `Show another page in this tile`),
   )

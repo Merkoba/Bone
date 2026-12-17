@@ -110,6 +110,22 @@ test(`replacing a preset keeps its place in the autostart order`, () => {
   assert.deepEqual(Presets.autostart_list().map((p) => p.name), [`one`, `two`])
 })
 
+test(`imported presets are added without replacing any, and do not autostart`, () => {
+  let space = make_space(`2_column`, [`https://a`, `https://b`])
+  Presets.store(`news`, space, { autostart: true })
+  let file = JSON.parse(JSON.stringify(Presets.export_data()))
+  file.presets.push({ name: `bad`, space: { layout: null, tiles: [] } }, { name: `  `, space: file.presets[0].space })
+
+  let incoming = Presets.clean_list(file)
+  assert.deepEqual(incoming.map((p) => p.name), [`news`])
+  assert.deepEqual(Presets.merge(incoming), [`news (2)`])
+  assert.deepEqual(Presets.merge(incoming), [`news (3)`])
+  assert.equal(Presets.get(`news (2)`).autostart, false)
+  assert.deepEqual(Presets.autostart_list().map((p) => p.name), [`news`])
+  assert.deepEqual(Presets.clean_list(null), [])
+  assert.deepEqual(Presets.clean_list({ presets: `x` }), [])
+})
+
 test(`broken presets are dropped on load`, () => {
   let good = { name: `good`, space: Model.snapshot(make_space(`2_row`, [`https://a`, `https://b`])) }
   let bad = { name: `bad`, space: { layout: null, tiles: [] } }

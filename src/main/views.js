@@ -10,6 +10,7 @@ import { History } from './history.js'
 import { Model } from './model.js'
 import { Navigation } from './navigation.js'
 import { Permissions } from './permissions.js'
+import { Pins } from './pins.js'
 import { Recovery } from './recovery.js'
 import { RetryRules } from './retry_rules.js'
 import { Settings } from './settings.js'
@@ -37,6 +38,15 @@ Views.suspended = new Set()
 
 // Keys of the custom CSS inserted in each tile, to remove it when it changes
 Views.css_keys = new Map()
+
+// Dark mode for pages that have none: invert the page, then invert pictures and videos
+// back so they keep their real colours
+Views.dark_css = `
+html { filter: invert(1) hue-rotate(180deg) !important; }
+img, picture, video, canvas, iframe, embed, object, svg image, [style*="background-image"] {
+  filter: invert(1) hue-rotate(180deg) !important;
+}
+`
 
 // Last HTTP status of each tile's main page, to retry server errors
 Views.codes = new Map()
@@ -106,11 +116,14 @@ Views.partition_of = (tile) => {
 }
 
 // Show the current space's views and hide the rest. Hidden pages keep running.
+// While a tile is maximized, the other tiles of its space are hidden too.
 Views.show_current = () => {
-  let current = new Set(Spaces.current().tiles.map((tile) => tile.id))
+  let space = Spaces.current()
+  let current = new Set(space.tiles.map((tile) => tile.id))
+  let maximized = Spaces.maximized(space)
 
   for (let [id, view] of Views.map) {
-    view.setVisible(current.has(id))
+    view.setVisible(current.has(id) && (!maximized || id === maximized))
   }
 }
 
@@ -157,6 +170,7 @@ Views.close = (id) => {
   Views.fallback.delete(id)
   Views.css_keys.delete(id)
   Views.codes.delete(id)
+  Pins.forget(id)
   Recovery.forget(id)
   Display.forget(id)
 
@@ -314,6 +328,7 @@ Views.on_finish = (id) => {
   let action = RetryRules.on_finish(code)
   Views.fallback.delete(id)
   Display.on_load(id)
+  Pins.on_load(id)
 
   if (action === `retry` && wc) {
     Recovery.on_fail(id, code, wc.getURL())
@@ -323,7 +338,7 @@ Views.on_finish = (id) => {
   }
 }
 
-// Insert the tile's custom CSS, replacing what was inserted before
+// Insert the tile's custom CSS and dark mode, replacing what was inserted before
 Views.apply_css = async (id) => {
   let tile = Views.tile(id)
   let wc = Views.contents(id)
@@ -339,9 +354,11 @@ Views.apply_css = async (id) => {
     wc.removeInsertedCSS(old).catch(() => {})
   }
 
-  if (tile.css.trim()) {
+  let css = `${tile.dark ? Views.dark_css : ``}${tile.css}`
+
+  if (css.trim()) {
     try {
-      Views.css_keys.set(id, await wc.insertCSS(tile.css))
+      Views.css_keys.set(id, await wc.insertCSS(css))
     }
     catch (err) {
       console.info(`Could not insert CSS: ${err.message}`)
@@ -365,8 +382,11 @@ Views.set_option = (id, key, value) => {
   if (key === `muted` && wc) {
     wc.setAudioMuted(clean)
   }
-  else if (key === `css`) {
+  else if (key === `css` || key === `dark`) {
     Views.apply_css(id)
+  }
+  else if (key === `pin` || key === `pin_selector`) {
+    Pins.apply(id)
   }
   else if (key === `refresh_seconds`) {
     Display.on_load(id)

@@ -3,6 +3,7 @@
 import { Layout } from './layout.js'
 import { Model } from './model.js'
 import { Presets } from './presets.js'
+import { Schedule } from './schedule.js'
 import { Settings } from './settings.js'
 import { Storage } from './storage.js'
 import { Views } from './views.js'
@@ -86,6 +87,42 @@ Spaces.find = (id) => {
 // The focused tile of the current space
 Spaces.focused = () => {
   return Spaces.tile(Spaces.current().focused_tile)
+}
+
+// The tile that fills a space for now, or `` when the layout shows every tile.
+// Not saved in presets or the session: a restart shows the whole layout again.
+Spaces.maximized = (space = Spaces.current()) => {
+  let id = space.maximized || ``
+  return id && space.tiles.some((tile) => tile.id === id) ? id : ``
+}
+
+// Let the focused tile fill the current space, or show the whole layout again
+Spaces.toggle_maximize = () => {
+  let space = Spaces.current()
+  Spaces.set_maximized(space, Spaces.maximized(space) ? `` : space.focused_tile)
+}
+
+// Maximize a tile of any space (empty id restores the layout). The tile is focused too,
+// so it is what the panel works on.
+Spaces.set_maximized = (space, id) => {
+  if (id && !space.tiles.some((tile) => tile.id === id)) {
+    return
+  }
+
+  space.maximized = id
+
+  if (id) {
+    space.focused_tile = id
+  }
+
+  if (space !== Spaces.current()) {
+    Win.push_state()
+    return
+  }
+
+  Win.relayout()
+  Views.show_current()
+  Views.focus(space.focused_tile)
 }
 
 // Tiles of a space in layout order
@@ -285,6 +322,7 @@ Spaces.apply_tree = (tree) => {
 
   space.tiles = tiles
   space.layout = Layout.assign(tree, tiles.map((tile) => tile.id))
+  space.maximized = ``
 
   if (!Spaces.tile(space.focused_tile)) {
     space.focused_tile = tiles[0].id
@@ -317,6 +355,12 @@ Spaces.cycle_tile = (dir) => {
     }
 
     next = (next + ids.length) % ids.length
+  }
+
+  // While a tile is maximized, cycling shows the next tile maximized
+  if (Spaces.maximized()) {
+    Spaces.set_maximized(Spaces.current(), ids[next])
+    return
   }
 
   Spaces.current().focused_tile = ids[next]
@@ -462,6 +506,13 @@ Spaces.rename_preset = (old_name, new_name) => {
     if (space.preset_name === old_name) {
       space.preset_name = name
     }
+  }
+
+  // Schedule rules follow the preset to its new name
+  let rules = Schedule.clean(Settings.data.schedule)
+
+  if (rules) {
+    Settings.set(`schedule`, Schedule.rename(rules, old_name, name))
   }
 
   Win.push_state()
