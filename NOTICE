@@ -1,13 +1,17 @@
-Copyright 2019 Merkoba
+Bone
+Copyright (C) 2019-2026 Merkoba
 
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+Bone is dual-licensed. You may use it under either:
 
-    http://www.apache.org/licenses/LICENSE-2.0
+1. The GNU Affero General Public License, version 3 only (AGPL-3.0-only).
+   The full text is in the LICENSE file. In short: you may use, change and share
+   Bone freely, but if you distribute it, or let people use a changed version over a
+   network, you must offer the complete source code of your version under the same
+   license.
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
+2. A commercial license from Merkoba, for uses the AGPL does not fit, such as
+   shipping Bone inside a closed-source product or device without publishing your
+   changes. See COMMERCIAL.md.
+
+Bone includes third-party software under its own licenses, among them Electron
+(MIT) and Ghostery's adblocker (MPL-2.0). Their license texts are shipped with them.
