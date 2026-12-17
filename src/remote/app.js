@@ -4,6 +4,7 @@ const Control = {}
 Control.token = ``
 Control.status = null
 Control.poll_ms = 3000
+Control.timeout_ms = 8000
 Control.timer = null
 
 // Id of the tile whose address is being edited, or empty.
@@ -69,8 +70,9 @@ Control.save_token = () => {
 }
 
 // Call the API. Returns {code, data}; code 0 means Bone could not be reached.
+// Requests give up after a while, so one that never gets an answer cannot stall the page.
 Control.api = async (method, route, body) => {
-  let options = { method, headers: { Authorization: `Bearer ${Control.token}` } }
+  let options = { method, headers: { Authorization: `Bearer ${Control.token}` }, signal: AbortSignal.timeout(Control.timeout_ms) }
 
   if (body) {
     options.headers[`Content-Type`] = `application/json`
@@ -105,10 +107,21 @@ Control.refresh = async () => {
   if (code === 200) {
     Control.status = data
     Control.set_connection(`ok`, `Connected`)
-    Control.render()
+
+    // A drawing error must not stop the polling; the next status may draw fine
+    try {
+      Control.render()
+    }
+    catch (err) {
+      console.error(err)
+    }
+  }
+  else if (code === 0) {
+    Control.set_connection(`down`, `Offline`)
   }
   else {
-    Control.set_connection(`down`, `Offline`)
+    Control.set_connection(`down`, `Error`)
+    console.error(data.error)
   }
 
   // Another refresh may have finished while this one waited; keep a single poll going

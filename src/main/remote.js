@@ -150,8 +150,25 @@ Remote.info = () => {
   return { running: Boolean(Remote.server), error: Remote.error, urls: Remote.server ? Remote.urls() : [] }
 }
 
-// Answer a request: the page's files, or the API
+// Answer a request, never leaving it hanging
 Remote.handle = (req, res) => {
+  Remote.guard(res, () => Remote.route(req, res))
+}
+
+// Run part of answering a request. An error is logged and answered with a 500; without
+// this the request would wait forever and the control center would stop updating.
+Remote.guard = (res, fn) => {
+  try {
+    fn()
+  }
+  catch (err) {
+    console.error(`Remote control:`, err)
+    Remote.send(res, 500, { ok: false, error: `Bone failed to answer: ${err.message}` })
+  }
+}
+
+// Answer a request: the page's files, or the API
+Remote.route = (req, res) => {
   let url = new URL(req.url, `http://bone`)
 
   if (url.pathname.startsWith(`/api/`)) {
@@ -194,32 +211,36 @@ Remote.api = (req, res, route) => {
     return
   }
 
-  Remote.read_body(req, (text) => {
-    if (text === null) {
-      Remote.send(res, 413, { ok: false, error: `Request too big` })
-      return
-    }
+  // The body arrives later, outside the guard of Remote.handle, so it gets its own
+  Remote.read_body(req, (text) => Remote.guard(res, () => Remote.run_command(res, route, text)))
+}
 
-    let body = RemoteRules.parse_body(text)
+// Run a command from the body of an API request
+Remote.run_command = (res, route, text) => {
+  if (text === null) {
+    Remote.send(res, 413, { ok: false, error: `Request too big` })
+    return
+  }
 
-    if (body === null) {
-      Remote.send(res, 400, { ok: false, error: `The body must be a JSON object` })
-      return
-    }
+  let body = RemoteRules.parse_body(text)
 
-    let result = RemoteRules.action(route, body)
+  if (body === null) {
+    Remote.send(res, 400, { ok: false, error: `The body must be a JSON object` })
+    return
+  }
 
-    if (result.error) {
-      Remote.send(res, 400, { ok: false, error: result.error })
-      return
-    }
+  let result = RemoteRules.action(route, body)
 
-    // A remote change counts as activity, so space rotation does not move on right away
-    Display.touch()
+  if (result.error) {
+    Remote.send(res, 400, { ok: false, error: result.error })
+    return
+  }
 
-    let error = Commands.cli(result.action)
-    Remote.send(res, error ? 404 : 200, error ? { ok: false, error } : { ok: true })
-  })
+  // A remote change counts as activity, so space rotation does not move on right away
+  Display.touch()
+
+  let error = Commands.cli(result.action)
+  Remote.send(res, error ? 404 : 200, error ? { ok: false, error } : { ok: true })
 }
 
 // Read a request body as text, or null if it grows past the limit
